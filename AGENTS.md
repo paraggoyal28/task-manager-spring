@@ -31,9 +31,11 @@ Recent commits use short, imperative, lowercase summaries (for example, `add fil
 Keep database credentials and environment-specific values out of committed files. The schema is initialized from `schema.sql`, while Hibernate validates the mapped schema at startup, so update both deliberately when changing persistence structures.
 
 ## Code Review Rules
-When reviewing pull requests or local diffs, strictly flag the following:
-- **Security & Secrets:** Flag any hardcoded API keys, tokens, credentials, or unvalidated user inputs.
-- **Database & Transactions:** Check for missing `@Transactional` boundaries on multi-step writes, N+1 query patterns, and unindexed lookups.
-- **Error Handling:** Flag swallowed exceptions (empty `catch` blocks) and ensure REST endpoints return proper HTTP status codes instead of raw stack traces.
-- **Concurrency:** Check for shared mutable state or unsafe thread usage.
-- **Tests:** Flag new business logic or bug fixes that do not include corresponding unit or integration tests.
+
+Review the changed code and the nearby call paths, configuration, and tests needed to understand its behavior. Report actionable defects, not style preferences. For each finding, give a priority (`P1`–`P3`), the exact file and line, the condition that triggers it, its user or operational impact, and a concrete fix. Do not report speculative issues as confirmed; state when behavior could not be verified.
+
+- **API and validation:** Check required and optional request values, defaults, ranges, date boundaries, status codes, and the structured error handler. For telemetry, verify coordinate bounds, timestamp defaults, and pagination behavior.
+- **Persistence:** Check entity/schema alignment, duplicate registration handling, transaction boundaries on multi-step writes, query ordering, indexes, and avoidable N+1 queries.
+- **Security and privacy:** Flag committed secrets, unsafe configuration, missing input validation, and logging of credentials or sensitive vehicle, shipment, or location data.
+- **Reliability:** Check exception handling, null paths, pagination limits, and shared mutable state or unsafe concurrency.
+- **Tests and evidence:** Look for regression coverage for changed behavior, especially validation and error paths. State which checks were run and their result; never imply tests were run when they were not. Report missing tests when their absence leaves a material behavior unverified.
