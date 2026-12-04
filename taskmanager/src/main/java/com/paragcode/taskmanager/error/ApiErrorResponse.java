@@ -1,4 +1,4 @@
-package com.leetcode.taskmanager.error;
+package com.paragcode.taskmanager.error;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 

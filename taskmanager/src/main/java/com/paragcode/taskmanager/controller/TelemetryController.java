@@ -1,9 +1,9 @@
-package com.leetcode.taskmanager.controller;
+package com.paragcode.taskmanager.controller;
 
-import com.leetcode.taskmanager.model.LocationLog;
-import com.leetcode.taskmanager.model.LocationResponse;
-import com.leetcode.taskmanager.repository.LocationLogRepository;
-import com.leetcode.taskmanager.service.LocationService;
+import com.paragcode.taskmanager.model.LocationLog;
+import com.paragcode.taskmanager.model.LocationResponse;
+import com.paragcode.taskmanager.repository.LocationLogRepository;
+import com.paragcode.taskmanager.service.LocationService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;

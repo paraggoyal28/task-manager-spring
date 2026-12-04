@@ -1,9 +1,9 @@
-package com.leetcode.taskmanager.service;
+package com.paragcode.taskmanager.service;
 
-import com.leetcode.taskmanager.model.LocationLog;
-import com.leetcode.taskmanager.model.LocationResponse;
-import com.leetcode.taskmanager.model.LocationUpdateRequest;
-import com.leetcode.taskmanager.repository.LocationLogRepository;
+import com.paragcode.taskmanager.model.LocationLog;
+import com.paragcode.taskmanager.model.LocationResponse;
+import com.paragcode.taskmanager.model.LocationUpdateRequest;
+import com.paragcode.taskmanager.repository.LocationLogRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.transaction.annotation.Transactional;

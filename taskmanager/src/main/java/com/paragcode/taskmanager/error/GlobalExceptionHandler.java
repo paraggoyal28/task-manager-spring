@@ -1,4 +1,4 @@
-package com.leetcode.taskmanager.error;
+package com.paragcode.taskmanager.error;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -60,5 +60,16 @@ public class GlobalExceptionHandler {
 				message
 		);
 		return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
+	}
+
+	@ExceptionHandler(DuplicateRegistrationNumberException.class)
+	public ResponseEntity<ApiErrorResponse> handleDuplicateRegistrationNumberException(DuplicateRegistrationNumberException ex) {
+		String message = ex.getMessage() != null ? ex.getMessage() : "Duplicate Registration Number";
+		ApiErrorResponse body = ApiErrorResponse.of(
+				HttpStatus.CONFLICT.value(),
+				"Registration number already present",
+				message
+		);
+		return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
 	}
 }

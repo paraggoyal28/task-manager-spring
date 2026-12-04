@@ -1,4 +1,4 @@
-package com.leetcode.taskmanager.model;
+package com.paragcode.taskmanager.model;
 
 import jakarta.validation.constraints.NotBlank;
 

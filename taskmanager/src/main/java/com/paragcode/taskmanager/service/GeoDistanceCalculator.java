@@ -1,4 +1,4 @@
-package com.leetcode.taskmanager.service;
+package com.paragcode.taskmanager.service;
 
 public final class GeoDistanceCalculator {
 	private static final double EARTH_RADIUS_KM = 6371.0088;

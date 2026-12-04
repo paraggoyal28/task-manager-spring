@@ -1,6 +1,6 @@
-package com.leetcode.taskmanager.repository;
+package com.paragcode.taskmanager.repository;
 
-import com.leetcode.taskmanager.model.LocationLog;
+import com.paragcode.taskmanager.model.LocationLog;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Page;
