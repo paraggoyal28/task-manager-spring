@@ -1,10 +1,11 @@
 package com.paragcode.taskmanager.controller;
 
-import com.paragcode.taskmanager.model.LocationLog;
 import com.paragcode.taskmanager.model.LocationResponse;
-import com.paragcode.taskmanager.repository.LocationLogRepository;
+import com.paragcode.taskmanager.model.LocationUpdateRequest;
 import com.paragcode.taskmanager.service.LocationService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -31,14 +32,10 @@ public class TelemetryController {
 		this.locationService = locationService;
 	}
 
-	@Autowired
-	LocationLogRepository locationLogRepository;
-
 	@PostMapping("/locations")
 	@ResponseStatus(HttpStatus.CREATED)
-	public LocationLog addLocation(@Valid @RequestBody LocationLog location) {
-		System.out.println("Location " + location);
-		return locationLogRepository.save(location);
+	public LocationResponse addLocation(@Valid @RequestBody LocationUpdateRequest location) {
+		return locationService.recordLocation(location);
 	}
 
 	@GetMapping("/vehicles/{vehicleId}/latest")
@@ -51,8 +48,8 @@ public class TelemetryController {
 			@PathVariable String vehicleId,
 			@RequestParam(required = false) @DateTimeFormat(iso=DateTimeFormat.ISO.DATE_TIME) Instant from,
 			@RequestParam(required = false) @DateTimeFormat(iso=DateTimeFormat.ISO.DATE_TIME) Instant to,
-			@RequestParam(required = false) Integer pageNo,
-			@RequestParam(required = false) Integer pageSize) {
+			@RequestParam(required = false, defaultValue = "0") @Min(0) Integer pageNo,
+			@RequestParam(required = false, defaultValue = "20") @Min(1) @Max(100) Integer pageSize) {
 		return locationService.getVehicleHistoryPaged(vehicleId, from, to, pageNo, pageSize);
 	}
 

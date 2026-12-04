@@ -15,7 +15,7 @@ Create a MySQL database named `fleet_tracker`, then run the application from the
 ./mvnw spring-boot:run
 ```
 
-On Windows, use `mvnw.cmd spring-boot:run`. The default datasource in `src/main/resources/application.properties` points to `localhost:3306` with username and password `root`. Override settings with Spring environment variables for your local database, for example:
+On Windows, use `mvnw.cmd spring-boot:run`. The default datasource in `src/main/resources/application.properties` points to `localhost:3306` with username and password defined. Override settings with Spring environment variables for your local database, for example:
 
 ```bash
 SPRING_DATASOURCE_URL="jdbc:mysql://localhost:3306/fleet_tracker" \
