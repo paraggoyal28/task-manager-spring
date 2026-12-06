@@ -1,8 +1,8 @@
 package com.paragcode.taskmanager.service;
 
 import com.paragcode.taskmanager.model.LocationLog;
-import com.paragcode.taskmanager.model.LocationResponse;
-import com.paragcode.taskmanager.model.LocationUpdateRequest;
+import com.paragcode.taskmanager.dto.LocationResponse;
+import com.paragcode.taskmanager.dto.LocationUpdateRequest;
 import com.paragcode.taskmanager.repository.LocationLogRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -11,8 +11,6 @@ import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.time.temporal.TemporalAmount;
-import java.time.temporal.TemporalUnit;
 import java.util.List;
 import java.util.NoSuchElementException;
 
@@ -46,23 +44,6 @@ public class LocationService {
 				.orElseThrow(() -> new NoSuchElementException("No location logs found for vehicle Id: " + vehicleId));
 	}
 
-	public List<LocationResponse> getVehicleHistory(String vehicleId, Instant from, Instant to) {
-		Instant effectiveFrom = from != null ? from : Instant.now().minus(7, ChronoUnit.DAYS);
-		Instant effectiveTo = to != null ? to : Instant.now();
-
-		if (effectiveFrom.isAfter(effectiveTo)) {
-			throw new IllegalArgumentException("'from' timestamp must be on or before 'to' timestamp");
-		}
-
-		List<LocationLog> logs = locationLogRepository
-				.findByVehicleIdAndRecordedAtBetweenOrderByRecordedAtAsc(vehicleId, effectiveFrom, effectiveTo);
-
-		if (logs.isEmpty()) {
-			throw new NoSuchElementException("No location logs found for vehicleId: " + vehicleId);
-		}
-
-		return logs.stream().map(LocationResponse::fromEntity).toList();
-	}
 
 	public List<LocationResponse> getVehicleHistoryPaged(String vehicleId, Instant from, Instant to, int page, int size) {
 		if (page < 0) {
@@ -73,8 +54,10 @@ public class LocationService {
 			throw new IllegalArgumentException("'size' must be between 1 and  " + MAX_PAGE_SIZE);
 		}
 
-		Instant effectiveFrom = from != null ? from : Instant.now().minus(7, ChronoUnit.DAYS);
 		Instant effectiveTo = to != null ? to : Instant.now();
+		Instant effectiveFrom = from != null  ? from :
+				effectiveTo.minus(7, ChronoUnit.DAYS);
+
 
 		if (effectiveFrom.isAfter(effectiveTo)) {
 			throw new IllegalArgumentException("'from' timestamp must be on or before 'to' timestamp");

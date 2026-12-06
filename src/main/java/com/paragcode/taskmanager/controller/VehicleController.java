@@ -1,5 +1,6 @@
 package com.paragcode.taskmanager.controller;
 
+import com.paragcode.taskmanager.dto.VehicleRequest;
 import com.paragcode.taskmanager.model.Vehicle;
 import com.paragcode.taskmanager.model.VehicleStatus;
 import com.paragcode.taskmanager.service.VehicleService;
@@ -29,19 +30,17 @@ public class VehicleController {
 		this.vehicleService = vehicleService;
 	}
 
-	@PostMapping()
-	public Vehicle addVehicle(@Valid @RequestBody Vehicle vehicle) {
-		logger.info("Vehicle to be added: " + vehicle);
+	@PostMapping
+	public Vehicle addVehicle(@Valid @RequestBody VehicleRequest vehicle) {
 		return vehicleService.registerVehicle(vehicle);
 	}
 
 	@GetMapping("/{id}")
 	public Vehicle getVehicle(@PathVariable Long id) {
-		logger.info("Get vehicle by id " + id);
 		return vehicleService.getVehicleById(id);
 	}
 
-	@GetMapping()
+	@GetMapping
 	public Page<Vehicle> getVehicles(@RequestParam(value = "page", defaultValue = "0") @Min(0) int page,
 									 @RequestParam(value = "size", defaultValue = "20") @Min(1) @Max(100) int size,
 									 @RequestParam(value = "status", required = false) VehicleStatus status,
@@ -52,7 +51,7 @@ public class VehicleController {
 
 	@PutMapping("/{id}")
 	public Vehicle updateVehicle(@PathVariable Long id,
-								 @Valid @RequestBody Vehicle vehicle) {
-		return vehicleService.updateVehicle(id, vehicle);
+								 @Valid @RequestBody VehicleRequest vehicleRequest) {
+		return vehicleService.updateVehicle(id, vehicleRequest);
 	}
 }

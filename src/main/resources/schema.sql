@@ -16,8 +16,9 @@ CREATE TABLE IF NOT EXISTS location_logs (
 
 CREATE TABLE IF NOT EXISTS vehicles (
     vehicle_id BIGINT  NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    registration_number VARCHAR(64) NOT NULL UNIQUE,
+    registration_number VARCHAR(64) NOT NULL,
     model VARCHAR(100) NOT NULL,
     capacity INT NOT NULL,
-    status VARCHAR(20) NOT NULL
+    status VARCHAR(20) NOT NULL,
+    CONSTRAINT uk_vehicles_registration_number UNIQUE (registration_number)
 );

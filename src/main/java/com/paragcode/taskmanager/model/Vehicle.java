@@ -18,7 +18,7 @@ public class Vehicle {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private long vehicleId;
 
-	@Column(nullable = false, unique = true, length = 64)
+	@Column(nullable = false, length = 64)
 	private String registrationNumber;
 
 	@Column(nullable = false, length = 100)
@@ -31,7 +31,7 @@ public class Vehicle {
 	@Column(nullable = false, length = 20)
 	private VehicleStatus status;
 
-	protected Vehicle() {}
+	public Vehicle() {}
 
 	// getters and setters
 

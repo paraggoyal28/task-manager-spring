@@ -1,5 +1,6 @@
-package com.paragcode.taskmanager.model;
+package com.paragcode.taskmanager.dto;
 
+import com.paragcode.taskmanager.model.LocationLog;
 import jakarta.validation.constraints.NotBlank;
 
 import java.time.Instant;
