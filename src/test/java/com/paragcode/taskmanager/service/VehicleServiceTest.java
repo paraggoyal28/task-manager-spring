@@ -12,10 +12,16 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 
 import java.sql.SQLException;
+import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -97,5 +103,88 @@ public class VehicleServiceTest {
 		when(vehicleRepository.save(existing)).thenThrow(registrationNumberConflict());
 		assertThrows(DuplicateRegistrationNumberException.class,
 				() -> vehicleService.updateVehicle(1L, validRequest()));
+	}
+
+	@Test
+	public void registerSavesNewVehicle() {
+		when(vehicleRepository.findByRegistrationNumber("TRK-42"))
+				.thenReturn(Optional.empty());
+		when(vehicleRepository.save(any(Vehicle.class)))
+				.thenAnswer(invocation -> invocation.getArgument(0));
+		Vehicle saved = vehicleService.registerVehicle(validRequest());
+		assertEquals("TRK-42", saved.getRegistrationNumber());
+		assertEquals("Box Truck", saved.getModel());
+		assertEquals(10, saved.getCapacity());
+		assertEquals(VehicleStatus.ACTIVE, saved.getStatus());
+	}
+
+	@Test
+	public void getVehicleByIdReturnsVehicle() {
+		Vehicle expected = new Vehicle();
+		when(vehicleRepository.findById(1L)).thenReturn(Optional.of(expected));
+		assertSame(expected, vehicleService.getVehicleById(1L));
+	}
+
+	@Test
+	public void getVehicleByIdThrowsWhenVehicleIsMissing() {
+		when(vehicleRepository.findById(99L)).thenReturn(Optional.empty());
+		assertThrows(NoSuchElementException.class, () -> vehicleService.getVehicleById(99L));
+	}
+
+	@Test
+	public void getAllVehiclesPassesFiltersAndPageToRepository() {
+		Page<Vehicle> expected = new PageImpl<>(List.of(new Vehicle()));
+		var pageable = PageRequest.of(2, 10);
+
+		when(vehicleRepository.search("TRK", "Truck", VehicleStatus.ACTIVE, pageable)).thenReturn(expected);
+		Page<Vehicle> result = vehicleService.getAllVehicles(2, 10, VehicleStatus.ACTIVE, "Truck", "TRK");
+		assertSame(expected, result);
+		verify(vehicleRepository).search("TRK", "Truck", VehicleStatus.ACTIVE, pageable);
+	}
+
+	@Test
+	public void updateRejectsRegistrationAlreadyUsedByAnotherVehicle() {
+		when(vehicleRepository.findById(1L)).thenReturn(Optional.of(new Vehicle()));
+		when(vehicleRepository.existsByRegistrationNumberAndVehicleIdNot("TRK-42", 1L))
+				.thenReturn(true);
+		assertThrows(DuplicateRegistrationNumberException.class, () -> vehicleService.updateVehicle(1L, validRequest()));
+		verify(vehicleRepository, never()).save(any(Vehicle.class));
+	}
+
+	@Test
+	public void updateSavesVehicleWhenRegistrationIsAvailable() {
+		Vehicle existing = new Vehicle();
+		when(vehicleRepository.findById(1L)).thenReturn(Optional.of(existing));
+		when(vehicleRepository.existsByRegistrationNumberAndVehicleIdNot("TRK-42", 1L))
+				.thenReturn(false);
+		when(vehicleRepository.save(existing)).thenReturn(existing);
+		Vehicle updated = vehicleService.updateVehicle(1L, validRequest());
+		assertSame(existing, updated);
+		assertEquals("TRK-42", updated.getRegistrationNumber());
+		assertEquals("Box Truck", updated.getModel());
+		assertEquals(10, updated.getCapacity());
+		assertEquals(VehicleStatus.ACTIVE, updated.getStatus());
+	}
+
+	@Test
+	public void updateRethrowsUnrelatedIntegrityFailure() {
+		Vehicle existing = new Vehicle();
+		when(vehicleRepository.findById(1L)).thenReturn(Optional.of(existing));
+		when(vehicleRepository.existsByRegistrationNumberAndVehicleIdNot("TRK-42", 1L))
+				.thenReturn(false);
+		var failure = new DataIntegrityViolationException("Some other constraint failed");
+		when(vehicleRepository.save(existing)).thenThrow(failure);
+		var thrown = assertThrows(
+				DataIntegrityViolationException.class,
+				() -> vehicleService.updateVehicle(1L, validRequest())
+		);
+		assertSame(failure, thrown);
+	}
+
+	@Test
+	public void updateThrowsWhenVehicleIsMissing() {
+		when(vehicleRepository.findById(99L)).thenReturn(Optional.empty());
+		assertThrows(NoSuchElementException.class,
+				()->vehicleService.updateVehicle(99L, validRequest()));
 	}
 }

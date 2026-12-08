@@ -2,6 +2,7 @@ package com.paragcode.taskmanager.controller;
 
 import com.paragcode.taskmanager.dto.LocationResponse;
 import com.paragcode.taskmanager.dto.LocationUpdateRequest;
+import com.paragcode.taskmanager.dto.ShipmentDistanceResponse;
 import com.paragcode.taskmanager.service.LocationService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -56,5 +57,14 @@ public class TelemetryController {
 	@GetMapping("/shipments/{shipmentId}/locations")
 	public List<LocationResponse> getShipmentLocations(@PathVariable String shipmentId) {
 		return locationService.getShipmentRoute(shipmentId);
+	}
+
+	@GetMapping("/shipments/{shipmentId}/distance")
+	public ShipmentDistanceResponse getShipmentDistance(
+			@PathVariable String shipmentId
+	) {
+		List<LocationResponse> route = locationService.getShipmentRoute(shipmentId);
+		double distanceKm = locationService.calculateTotalDistanceKm(route);
+		return  new ShipmentDistanceResponse(shipmentId, distanceKm);
 	}
 }
