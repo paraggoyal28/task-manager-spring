@@ -2,19 +2,20 @@ package com.paragcode.taskmanager.dto;
 
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PastOrPresent;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 import java.time.Instant;
 
 public record LocationUpdateRequest(
-        @NotBlank(message = "vehicleId is required")
-        @Size(max = 64, message = "vehicleId must be at most 64 characters")
-        String vehicleId,
+        @NotNull(message = "vehicleId is required")
+        @Positive(message = "vehicleId must be a positive number")
+        Long vehicleId,
 
         @Size(max = 64, message = "shipmentId must be at most 64 characters")
+        @NotNull
         String shipmentId,
 
         @NotNull(message = "latitude is required")

@@ -40,13 +40,13 @@ public class TelemetryController {
 	}
 
 	@GetMapping("/vehicles/{vehicleId}/latest")
-	public LocationResponse getLatest(@PathVariable String vehicleId) {
+	public LocationResponse getLatest(@PathVariable Long vehicleId) {
 		return locationService.getLatestLocation(vehicleId);
 	}
 
 	@GetMapping("/vehicles/{vehicleId}/locations")
 	public List<LocationResponse> getVehicleLocations(
-			@PathVariable String vehicleId,
+			@PathVariable Long vehicleId,
 			@RequestParam(required = false) @DateTimeFormat(iso=DateTimeFormat.ISO.DATE_TIME) Instant from,
 			@RequestParam(required = false) @DateTimeFormat(iso=DateTimeFormat.ISO.DATE_TIME) Instant to,
 			@RequestParam(required = false, defaultValue = "0") @Min(0) Integer pageNo,

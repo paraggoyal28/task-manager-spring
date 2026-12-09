@@ -1,15 +1,12 @@
 package com.paragcode.taskmanager.dto;
 
 import com.paragcode.taskmanager.model.LocationLog;
-import jakarta.validation.constraints.NotBlank;
 
 import java.time.Instant;
 
 public record LocationResponse(
     Long id,
-    @NotBlank
-    String vehicleId,
-    @NotBlank
+    Long vehicleId,
     String shipmentId,
     Double latitude,
     Double longitude,
@@ -18,8 +15,8 @@ public record LocationResponse(
   public static LocationResponse fromEntity(LocationLog log) {
     return new LocationResponse(
         log.getId(),
-        log.getVehicleId(),
-        log.getShipmentId(),
+        log.getVehicle().getVehicleId(),
+        log.getShipment() == null ? null : log.getShipment().getShipmentId(),
         log.getLatitude(),
         log.getLongitude(),
         log.getRecordedAt(),

@@ -1,9 +1,13 @@
 package com.paragcode.taskmanager.service;
 
 import com.paragcode.taskmanager.model.LocationLog;
+import com.paragcode.taskmanager.model.Shipment;
+import com.paragcode.taskmanager.model.Vehicle;
 import com.paragcode.taskmanager.dto.LocationResponse;
 import com.paragcode.taskmanager.dto.LocationUpdateRequest;
 import com.paragcode.taskmanager.repository.LocationLogRepository;
+import com.paragcode.taskmanager.repository.ShipmentRepository;
+import com.paragcode.taskmanager.repository.VehicleRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,18 +22,30 @@ import java.util.NoSuchElementException;
 @Transactional(readOnly = true)
 public class LocationService {
 	private final LocationLogRepository locationLogRepository;
+	private final VehicleRepository vehicleRepository;
+	private final ShipmentRepository shipmentRepository;
 	private static final int MAX_PAGE_SIZE = 100;
 
-	public LocationService(LocationLogRepository locationLogRepository) {
+	public LocationService(LocationLogRepository locationLogRepository,
+						   VehicleRepository vehicleRepository,
+						   ShipmentRepository shipmentRepository) {
 		this.locationLogRepository = locationLogRepository;
+		this.vehicleRepository = vehicleRepository;
+		this.shipmentRepository = shipmentRepository;
 	}
 
     @Transactional
 	public LocationResponse recordLocation(LocationUpdateRequest request) {
+		Vehicle vehicle = vehicleRepository.findById(request.vehicleId())
+				.orElseThrow(() -> new NoSuchElementException(
+						"Vehicle with id " + request.vehicleId() + " not found"));
+		Shipment shipment = request.shipmentId() == null ? null : shipmentRepository.findById(request.shipmentId())
+				.orElseThrow(() -> new NoSuchElementException(
+						"Shipment with id " + request.shipmentId() + " not found"));
 		Instant timestamp = request.recordedAt() != null ? request.recordedAt() : Instant.now();
 		LocationLog log = new LocationLog(
-				request.vehicleId(),
-				request.shipmentId(),
+				vehicle,
+				shipment,
 				request.latitude(),
 				request.longitude(),
 				timestamp
@@ -38,14 +54,14 @@ public class LocationService {
 		return LocationResponse.fromEntity(saved);
 	}
 
-	public LocationResponse getLatestLocation(String vehicleId) {
-		return locationLogRepository.findFirstByVehicleIdOrderByRecordedAtDesc(vehicleId)
+	public LocationResponse getLatestLocation(Long vehicleId) {
+		return locationLogRepository.findFirstByVehicle_VehicleIdOrderByRecordedAtDesc(vehicleId)
 				.map(LocationResponse::fromEntity)
 				.orElseThrow(() -> new NoSuchElementException("No location logs found for vehicle Id: " + vehicleId));
 	}
 
 
-	public List<LocationResponse> getVehicleHistoryPaged(String vehicleId, Instant from, Instant to, int page, int size) {
+	public List<LocationResponse> getVehicleHistoryPaged(Long vehicleId, Instant from, Instant to, int page, int size) {
 		if (page < 0) {
 			throw new IllegalArgumentException("'page' must be 0 or greater");
 		}
@@ -66,7 +82,7 @@ public class LocationService {
 		Pageable pageable = Pageable.ofSize(size).withPage(page);
 
 		Page<LocationLog> logs = locationLogRepository
-				.findByVehicleIdAndRecordedAtBetweenOrderByRecordedAtAsc(vehicleId,
+				.findByVehicle_VehicleIdAndRecordedAtBetweenOrderByRecordedAtAsc(vehicleId,
 						effectiveFrom,
 						effectiveTo,
 						pageable);
@@ -79,7 +95,7 @@ public class LocationService {
 	}
 
 	public List<LocationResponse> getShipmentRoute(String shipmentId) {
-		List<LocationLog> logs = locationLogRepository.findByShipmentIdOrderByRecordedAtAsc(shipmentId);
+		List<LocationLog> logs = locationLogRepository.findByShipment_ShipmentIdOrderByRecordedAtAsc(shipmentId);
 		if (logs.isEmpty()) {
 			throw new NoSuchElementException("No location logs found for shipmentId: "  + shipmentId);
 		}

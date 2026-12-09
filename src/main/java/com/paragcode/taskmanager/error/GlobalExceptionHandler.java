@@ -72,4 +72,15 @@ public class GlobalExceptionHandler {
 		);
 		return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
 	}
+
+	@ExceptionHandler(InvalidStatusException.class)
+	public ResponseEntity<ApiErrorResponse> handleInvalidTransitionException(InvalidStatusException ex) {
+		String message = ex.getMessage() != null ? ex.getMessage() : "Invalid Shipment status";
+		ApiErrorResponse body = ApiErrorResponse.of(
+				HttpStatus.CONFLICT.value(),
+				"Invalid Shipment status",
+				message
+		);
+		return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
+	}
 }

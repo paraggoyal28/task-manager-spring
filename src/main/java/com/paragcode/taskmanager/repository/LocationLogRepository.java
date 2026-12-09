@@ -10,22 +10,14 @@ import java.util.Optional;
 
 public interface LocationLogRepository extends JpaRepository<LocationLog, Long> {
 
-	// Latest QPS ping for a single vehicle
-	Optional<LocationLog> findFirstByVehicleIdOrderByRecordedAtDesc(String vehicleId);
+	Optional<LocationLog> findFirstByVehicle_VehicleIdOrderByRecordedAtDesc(Long vehicleId);
 
-	// Recent pings for a shipment in chronological order
-	List<LocationLog> findByVehicleIdAndRecordedAtBetweenOrderByRecordedAtAsc(String vehicleId,
-																			  Instant from,
-																			  Instant to);
-
-
-	// Pings for a vehicle within a time window (useful for trip history)
-	List<LocationLog> findByShipmentIdOrderByRecordedAtAsc(
+	List<LocationLog> findByShipment_ShipmentIdOrderByRecordedAtAsc(
 			String shipmentId
 	);
 
-	Page<LocationLog> findByVehicleIdAndRecordedAtBetweenOrderByRecordedAtAsc(
-			String vehicleId,
+	Page<LocationLog> findByVehicle_VehicleIdAndRecordedAtBetweenOrderByRecordedAtAsc(
+			Long vehicleId,
 			Instant from,
 			Instant to,
 			Pageable pageable

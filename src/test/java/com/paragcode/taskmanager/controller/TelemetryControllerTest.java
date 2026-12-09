@@ -31,7 +31,7 @@ public class TelemetryControllerTest {
 	private LocationResponse locationResponse() {
 		return new LocationResponse(
 				1L,
-				"TRK-42",
+				42L,
 				"SHIP-7",
 				37.7749,
 				-122.4194,
@@ -47,7 +47,7 @@ public class TelemetryControllerTest {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
 					{
-					  "vehicleId": "TRK-42",
+				  "vehicleId": 42,
 					  "shipmentId": "SHIP-7",
 					  "latitude": 37.7749,
                       "longitude": -122.4194,
@@ -55,7 +55,7 @@ public class TelemetryControllerTest {
 					}
 					"""))
 				.andExpect(status().isCreated())
-				.andExpect(jsonPath("$.vehicleId").value("TRK-42"))
+				.andExpect(jsonPath("$.vehicleId").value(42))
 						.andExpect(jsonPath("$.shipmentId").value("SHIP-7"));
 	}
 
@@ -65,7 +65,7 @@ public class TelemetryControllerTest {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
 						 {
-						   "vehicleId": "TRK-42",
+						   "vehicleId": 42,
 						   "latitude": 91.0,
 						   "longitude": -122.4194
 						 }
@@ -85,15 +85,15 @@ public class TelemetryControllerTest {
 
 	@Test
 	void latestLocationReturnsLocationNotFound() throws Exception {
-		when(locationService.getLatestLocation("TRK-42"))
+		when(locationService.getLatestLocation(42L))
 				.thenReturn(locationResponse());
-		when(locationService.getLatestLocation("missing"))
+		when(locationService.getLatestLocation(999L))
 				.thenThrow(new NoSuchElementException("No location found"));
 
-		mockMvc.perform(get("/api/vehicles/TRK-42/latest"))
+		mockMvc.perform(get("/api/vehicles/42/latest"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.vehicleId").value("TRK-42"));
-		mockMvc.perform(get("/api/vehicles/missing/latest"))
+				.andExpect(jsonPath("$.vehicleId").value(42));
+		mockMvc.perform(get("/api/vehicles/999/latest"))
 				.andExpect(status().isNotFound());
 	}
 
@@ -101,33 +101,33 @@ public class TelemetryControllerTest {
 	void historyPassesDatesAndPagingToService() throws Exception {
 		Instant from = Instant.parse("2020-01-01T00:00:00Z");
 		Instant to = Instant.parse("2020-01-31T00:00:00Z");
-		when(locationService.getVehicleHistoryPaged("TRK-42", from, to, 1, 2))
+		when(locationService.getVehicleHistoryPaged(42L, from, to, 1, 2))
 				.thenReturn(List.of(locationResponse()));
-		mockMvc.perform(get("/api/vehicles/TRK-42/locations")
+		mockMvc.perform(get("/api/vehicles/42/locations")
 				.param("from", from.toString())
 				.param("to", to.toString())
 				.param("pageNo", "1")
 				.param("pageSize", "2"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$[0].shipmentId").value("SHIP-7"));
-		verify(locationService).getVehicleHistoryPaged("TRK-42", from, to, 1, 2);
+		verify(locationService).getVehicleHistoryPaged(42L, from, to, 1, 2);
 	}
 
 	@Test
 	void historyUsesDefaultPaging() throws Exception {
-		when(locationService.getVehicleHistoryPaged("TRK-42", null, null, 0, 20))
+		when(locationService.getVehicleHistoryPaged(42L, null, null, 0, 20))
 				.thenReturn(List.of(locationResponse()));
-		mockMvc.perform(get("/api/vehicles/TRK-42/locations"))
+		mockMvc.perform(get("/api/vehicles/42/locations"))
 				.andExpect(status().isOk());
-		verify(locationService).getVehicleHistoryPaged("TRK-42", null, null, 0,  20);
+		verify(locationService).getVehicleHistoryPaged(42L, null, null, 0,  20);
 	}
 
 	@Test
 	void historyRejectsOutOfRangePagingParameters() throws Exception {
-		mockMvc.perform(get("/api/vehicles/TRK-42/locations")
+		mockMvc.perform(get("/api/vehicles/42/locations")
 				.param("pageNo", "-1"))
 				.andExpect(status().isBadRequest());
-		mockMvc.perform(get("/api/vehicles/TRK-42/locations")
+		mockMvc.perform(get("/api/vehicles/42/locations")
 				.param("pageSize", "101"))
 				.andExpect(status().isBadRequest());
 		verifyNoInteractions(locationService);
@@ -141,8 +141,40 @@ public class TelemetryControllerTest {
 				.thenThrow(new NoSuchElementException("No location logs found"));
 		mockMvc.perform(get("/api/shipments/SHIP-7/locations"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$[0].vehicleId").value("TRK-42"));
+				.andExpect(jsonPath("$[0].vehicleId").value(42));
 		mockMvc.perform(get("/api/shipments/missing/locations"))
+				.andExpect(status().isNotFound());
+	}
+
+	@Test
+	void shipmentDistanceReturnsCalculatedDistance() throws Exception {
+		List<LocationResponse> route = List.of(locationResponse(), new LocationResponse(
+				2L,
+				42L,
+				"SHIP-7",
+				37.8044,
+				-122.2712,
+				Instant.parse("2020-01-15T10:40:00Z"),
+				Instant.parse("2020-01-15T10:40:01Z")
+		));
+		when(locationService.getShipmentRoute("SHIP-7")).thenReturn(route);
+		when(locationService.calculateTotalDistanceKm(route)).thenReturn(13.25);
+
+		mockMvc.perform(get("/api/shipments/SHIP-7/distance"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.shipmentId").value("SHIP-7"))
+				.andExpect(jsonPath("$.distanceKm").value(13.25));
+
+		verify(locationService).getShipmentRoute("SHIP-7");
+		verify(locationService).calculateTotalDistanceKm(route);
+	}
+
+	@Test
+	void shipmentDistanceReturnsNotFoundWhenRouteDoesNotExist() throws Exception {
+		when(locationService.getShipmentRoute("missing"))
+				.thenThrow(new NoSuchElementException("No location logs found"));
+
+		mockMvc.perform(get("/api/shipments/missing/distance"))
 				.andExpect(status().isNotFound());
 	}
 }

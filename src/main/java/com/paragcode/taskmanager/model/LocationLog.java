@@ -2,9 +2,12 @@ package com.paragcode.taskmanager.model;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 
@@ -17,11 +20,13 @@ public class LocationLog {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
-	@Column(name = "vehicle_id", nullable = false, length = 64)
-	private String vehicleId;
+	@ManyToOne(fetch = FetchType.LAZY, optional = false)
+	@JoinColumn(name = "vehicle_id", nullable = false)
+	private Vehicle vehicle;
 
-	@Column(name = "shipment_id", length = 64)
-	private String shipmentId;
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "shipment_id")
+	private Shipment shipment;
 
 	@Column(name = "latitude", nullable = false)
 	private Double latitude;
@@ -39,9 +44,9 @@ public class LocationLog {
 		// Required by JPA
 	}
 
-	public LocationLog(String vehicleId, String shipmentId, Double latitude, Double longitude, Instant recordedAt) {
-		this.vehicleId = vehicleId;
-		this.shipmentId = shipmentId;
+	public LocationLog(Vehicle vehicle, Shipment shipment, Double latitude, Double longitude, Instant recordedAt) {
+		this.vehicle = vehicle;
+		this.shipment = shipment;
 		this.latitude = latitude;
 		this.longitude = longitude;
 		this.recordedAt = recordedAt;
@@ -62,20 +67,20 @@ public class LocationLog {
 		this.id = id;
 	}
 
-	public String getVehicleId() {
-		return vehicleId;
+	public Vehicle getVehicle() {
+		return vehicle;
 	}
 
-	public void setVehicleId(String vehicleId) {
-		this.vehicleId = vehicleId;
+	public void setVehicle(Vehicle vehicle) {
+		this.vehicle = vehicle;
 	}
 
-	public String getShipmentId() {
-		return shipmentId;
+	public Shipment getShipment() {
+		return shipment;
 	}
 
-	public void setShipmentId(String shipmentId) {
-		this.shipmentId = shipmentId;
+	public void setShipment(Shipment shipment) {
+		this.shipment = shipment;
 	}
 
 	public Double getLatitude() {
@@ -114,8 +119,8 @@ public class LocationLog {
 	public String toString() {
 		return "LocationLog{" +
 				"id=" + id +
-				", vehicleId='" + vehicleId + '\'' +
-				", shipmentId='" + shipmentId + '\'' +
+				", vehicleId=" + (vehicle == null ? null : vehicle.getVehicleId()) +
+				", shipmentId='" + (shipment == null ? null : shipment.getShipmentId()) + '\'' +
 				", latitude=" + latitude +
 				", longitude=" + longitude +
 				", recordedAt=" + recordedAt +
