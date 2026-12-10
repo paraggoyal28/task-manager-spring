@@ -12,7 +12,7 @@ class VehicleTest {
 		vehicle.setRegistrationNumber("TRK-42");
 		vehicle.setModel("Box Truck");
 		vehicle.setCapacity(10);
-		vehicle.setStatus(VehicleStatus.ACTIVE);
+		vehicle.setStatus(VehicleStatus.IDLE);
 
 		String description = vehicle.toString();
 
@@ -20,6 +20,6 @@ class VehicleTest {
 		assertTrue(description.contains("registrationNumber='TRK-42'"));
 		assertTrue(description.contains("model='Box Truck'"));
 		assertTrue(description.contains("capacity=10"));
-		assertTrue(description.contains("status=ACTIVE"));
+		assertTrue(description.contains("status=IDLE"));
 	}
 }

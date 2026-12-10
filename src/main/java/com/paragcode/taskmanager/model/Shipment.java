@@ -7,7 +7,10 @@ import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 
@@ -48,18 +51,36 @@ public class Shipment {
   @Column(name = "created_at", nullable = false, updatable = false)
   private Instant createdAt;
 
+  @ManyToOne(fetch = FetchType.LAZY)
+  @JoinColumn(name = "assigned_vehicle_id")
+  private Vehicle assignedVehicle;
+
   public Shipment() {
    // Required by JPA
   }
 
-  public Shipment(String shipmentId, Coordinate pickup, Coordinate dropoff,
-     String cargoDescription, BigDecimal weightKg) {
+	public Vehicle getAssignedVehicle() {
+		return assignedVehicle;
+	}
+
+	public void setAssignedVehicle(Vehicle assignedVehicle) {
+		this.assignedVehicle = assignedVehicle;
+	}
+
+	public Shipment(String shipmentId, Coordinate pickup, Coordinate dropoff,
+					String cargoDescription, BigDecimal weightKg, Vehicle vehicle) {
     this.shipmentId = shipmentId;
     this.pickup = pickup;
     this.dropoff = dropoff;
     this.cargoDescription = cargoDescription;
     this.weightKg = weightKg;
     this.status = ShipmentStatus.CREATED;
+    this.assignedVehicle = vehicle;
+  }
+
+  public Shipment(String shipmentId, Coordinate pickup, Coordinate dropoff,
+          String cargoDescription, BigDecimal weightKg) {
+    this(shipmentId, pickup, dropoff, cargoDescription, weightKg, null);
   }
 
   @PrePersist

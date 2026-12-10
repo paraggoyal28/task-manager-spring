@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS shipments (
     weight_kg         DECIMAL(10,2) NOT NULL,
     status            VARCHAR(20)   NOT NULL,
     created_at        DATETIME(6)   NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    assigned_vehicle_id BIGINT null,
 
     CONSTRAINT chk_shipments_pickup_latitude_range
         CHECK (pickup_latitude BETWEEN -90.0 AND 90.0),
@@ -29,7 +30,10 @@ CREATE TABLE IF NOT EXISTS shipments (
     CONSTRAINT chk_shipments_positive_weight
         CHECK (weight_kg > 0),
     CONSTRAINT chk_shipments_status
-        CHECK (status IN ('CREATED', 'IN_TRANSIT', 'DELIVERED'))
+        CHECK (status IN ('CREATED', 'IN_TRANSIT', 'DELIVERED')),
+    CONSTRAINT fk_shipments_assigned_vehicle
+        FOREIGN KEY(assigned_vehicle_id) REFERENCES vehicles(vehicle_id),
+    INDEX idx_shipments_assigned_vehicle_id(assigned_vehicle_id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS location_logs (

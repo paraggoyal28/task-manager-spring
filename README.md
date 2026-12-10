@@ -28,7 +28,7 @@ On macOS/Linux, export the same variables and run `./mvnw spring-boot:run`. Do n
 
 Flyway applies database migrations from `src/main/resources/db/migration/` at startup. Hibernate validates the entity mappings against the migrated schema.
 
-Migration V4 checks existing location logs before converting `vehicle_id` to a numeric vehicle foreign key and adding the shipment foreign key. If it stops with a V4 validation message, reconcile the historical IDs with existing vehicles and shipments, repair the failed Flyway history entry, and rerun the migration. It does not delete or rewrite location rows.
+Migration V4 converts `vehicle_id` to a numeric vehicle foreign key and adds the shipment foreign key. It does not reconcile historical IDs automatically. Before applying V4 to a database with location history, run these queries and reconcile any returned rows first. Keep applied versioned migrations unchanged.
 
 To find the rows that need reconciliation, run these queries before retrying:
 
@@ -46,7 +46,7 @@ LEFT JOIN shipments s ON s.shipment_id = l.shipment_id
 WHERE l.shipment_id IS NOT NULL AND s.shipment_id IS NULL;
 ```
 
-If V4 already succeeded in a shared environment, keep that migration immutable and add future changes as a new migration. For a local development database only, a changed checksum can be accepted with Flyway repair.
+If a migration fails after you have reconciled the rows, run Flyway repair to clear its failed history entry, then restart the application. If Flyway reports a checksum mismatch, restore the migration file to the exact version already applied; use repair to accept changed migration content only for a disposable local development database.
 
 ## API overview
 
@@ -61,12 +61,22 @@ The server uses Spring Boot's default port, `8080`. JSON is used for request and
 | `POST` | `/api/locations` | Record a vehicle location |
 | `GET` | `/api/vehicles/{vehicleId}/latest` | Get the latest location for a vehicle |
 | `GET` | `/api/vehicles/{vehicleId}/locations` | Get a vehicle's location history, optionally filtered by ISO-8601 `from` and `to`, and paged with `pageNo` and `pageSize` |
+| `POST` | `/api/shipments` | Create a shipment; the API generates its ID and starts it as `CREATED` |
+| `GET` | `/api/shipments/{id}` | Get a shipment by ID |
+| `GET` | `/api/shipments` | List shipments, optionally filtered by `status`; supports `page` (default `0`) and `size` (default `20`, max `100`) |
+| `PUT` | `/api/shipments/{id}` | Update a shipment while it is `CREATED` and unassigned |
+| `POST` | `/api/shipments/{id}/assign` | Assign the nearest eligible vehicle to a shipment |
+| `PUT` | `/api/shipments/{id}/status?status={status}` | Advance a shipment through `CREATED` → `IN_TRANSIT` → `DELIVERED` |
 | `GET` | `/api/shipments/{shipmentId}/locations` | Get a shipment's location route |
 | `GET` | `/api/shipments/{shipmentId}/distance` | Calculate the shipment's traveled distance in kilometers from its recorded route points |
 
 The shipment distance is the sum of straight-line distances between consecutive recorded coordinates. It estimates geographic distance and does not account for roads or the actual path traveled between telemetry updates.
 
-Vehicle statuses are `ACTIVE`, `INACTIVE`, and `MAINTENANCE`. Location requests require an existing numeric `vehicleId`, `latitude` (-90 to 90), and `longitude` (-180 to 180). `shipmentId` is optional; when provided, it must identify an existing shipment. `recordedAt` is also optional and defaults to the current time.
+Assignment is allowed for `CREATED` shipments. The service considers `IDLE` vehicles with capacity at least the shipment weight, no other undelivered assigned shipment, and a recorded location. It chooses the vehicle with the shortest straight-line distance to the pickup point. Capacity is interpreted as kilograms. No suitable vehicle returns `409 Conflict`.
+
+An assigned vehicle is required before a shipment can transition to `IN_TRANSIT`. Vehicles assigned to `CREATED` or `IN_TRANSIT` shipments are considered busy.
+
+Vehicle statuses are `IDLE`, `ASSIGNED`. Location requests require an existing numeric `vehicleId`, `latitude` (-90 to 90), and `longitude` (-180 to 180). `shipmentId` is optional; when provided, it must identify a shipment assigned to that same vehicle. `recordedAt` is also optional and defaults to the current time.
 
 Example location request:
 

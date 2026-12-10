@@ -83,4 +83,14 @@ public class GlobalExceptionHandler {
 		);
 		return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
 	}
+
+	@ExceptionHandler(NoSuitableVehicleException.class)
+	public ResponseEntity<ApiErrorResponse> handleNoSuitableVehicle(NoSuitableVehicleException ex) {
+		ApiErrorResponse body = ApiErrorResponse.of(
+				HttpStatus.CONFLICT.value(),
+				"No Suitable Vehicle",
+				ex.getMessage()
+		);
+		return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
+	}
 }

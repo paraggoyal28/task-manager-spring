@@ -3,9 +3,11 @@ package com.paragcode.taskmanager.controller;
 import com.paragcode.taskmanager.dto.ShipmentResponse;
 import com.paragcode.taskmanager.dto.ShipmentRequest;
 import com.paragcode.taskmanager.error.InvalidStatusException;
+import com.paragcode.taskmanager.error.NoSuitableVehicleException;
 import com.paragcode.taskmanager.model.Coordinate;
 import com.paragcode.taskmanager.model.Shipment;
 import com.paragcode.taskmanager.model.ShipmentStatus;
+import com.paragcode.taskmanager.model.Vehicle;
 import com.paragcode.taskmanager.service.ShipmentService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -104,6 +106,39 @@ public class ShipmentControllerTest {
       .andExpect(jsonPath("$.errors.weightKg").exists());
 
     verifyNoInteractions(shipmentService);
+  }
+
+  @Test
+  void assignShipmentReturnsAssignedVehicle() throws Exception {
+    Vehicle assignedVehicle = new Vehicle();
+    assignedVehicle.setVehicleId(42L);
+    Shipment assignedShipment = new Shipment(
+        shipmentId,
+        new Coordinate(12.0, 23.0),
+        new Coordinate(34.0, 45.0),
+        "Electronics",
+        BigDecimal.valueOf(49),
+        assignedVehicle
+    );
+    when(shipmentService.assignToNearestVehicle(shipmentId))
+        .thenReturn(ShipmentResponse.fromEntity(assignedShipment));
+
+    mockMvc.perform(post("/api/shipments/" + shipmentId + "/assign"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.shipmentId").value(shipmentId))
+        .andExpect(jsonPath("$.assignedVehicleId").value(42));
+
+    verify(shipmentService).assignToNearestVehicle(shipmentId);
+  }
+
+  @Test
+  void assignShipmentReturnsConflictWhenNoVehicleIsSuitable() throws Exception {
+    when(shipmentService.assignToNearestVehicle(shipmentId))
+        .thenThrow(new NoSuitableVehicleException("No eligible vehicle found"));
+
+    mockMvc.perform(post("/api/shipments/" + shipmentId + "/assign"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.message").value("No eligible vehicle found"));
   }
 
   @Test

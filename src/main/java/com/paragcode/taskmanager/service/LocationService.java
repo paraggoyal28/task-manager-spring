@@ -5,6 +5,7 @@ import com.paragcode.taskmanager.model.Shipment;
 import com.paragcode.taskmanager.model.Vehicle;
 import com.paragcode.taskmanager.dto.LocationResponse;
 import com.paragcode.taskmanager.dto.LocationUpdateRequest;
+import com.paragcode.taskmanager.error.InvalidStatusException;
 import com.paragcode.taskmanager.repository.LocationLogRepository;
 import com.paragcode.taskmanager.repository.ShipmentRepository;
 import com.paragcode.taskmanager.repository.VehicleRepository;
@@ -42,6 +43,11 @@ public class LocationService {
 		Shipment shipment = request.shipmentId() == null ? null : shipmentRepository.findById(request.shipmentId())
 				.orElseThrow(() -> new NoSuchElementException(
 						"Shipment with id " + request.shipmentId() + " not found"));
+		if (shipment != null && (shipment.getAssignedVehicle() == null
+				|| shipment.getAssignedVehicle().getVehicleId() != vehicle.getVehicleId())) {
+			throw new InvalidStatusException(
+					"Location vehicle must match the vehicle assigned to the shipment");
+		}
 		Instant timestamp = request.recordedAt() != null ? request.recordedAt() : Instant.now();
 		LocationLog log = new LocationLog(
 				vehicle,

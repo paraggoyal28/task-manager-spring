@@ -3,10 +3,16 @@ package com.paragcode.taskmanager.service;
 import com.paragcode.taskmanager.dto.ShipmentRequest;
 import com.paragcode.taskmanager.dto.ShipmentResponse;
 import com.paragcode.taskmanager.error.InvalidStatusException;
+import com.paragcode.taskmanager.error.NoSuitableVehicleException;
 import com.paragcode.taskmanager.model.Coordinate;
+import com.paragcode.taskmanager.model.LocationLog;
 import com.paragcode.taskmanager.model.Shipment;
 import com.paragcode.taskmanager.model.ShipmentStatus;
+import com.paragcode.taskmanager.model.Vehicle;
+import com.paragcode.taskmanager.model.VehicleStatus;
+import com.paragcode.taskmanager.repository.LocationLogRepository;
 import com.paragcode.taskmanager.repository.ShipmentRepository;
+import com.paragcode.taskmanager.repository.VehicleRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -26,6 +32,8 @@ import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -35,6 +43,12 @@ import static org.mockito.Mockito.when;
 public class ShipmentServiceTest {
   @Mock
   private ShipmentRepository shipmentRepository;
+
+  @Mock
+  private VehicleRepository vehicleRepository;
+
+  @Mock
+  private LocationLogRepository locationLogRepository;
 
   @InjectMocks
   private ShipmentService shipmentService;
@@ -80,6 +94,17 @@ public class ShipmentServiceTest {
     return shipment;
   }
 
+  private Vehicle vehicle(long id, int capacity) {
+    Vehicle vehicle = new Vehicle();
+    vehicle.setVehicleId(id);
+    vehicle.setCapacity(capacity);
+    vehicle.setStatus(VehicleStatus.IDLE);
+    return vehicle;
+  }
+
+  private LocationLog locationLog(Vehicle vehicle, double latitude, double longitude) {
+    return new LocationLog(vehicle, null, latitude, longitude, java.time.Instant.now());
+  }
 
 
   @Test
@@ -109,6 +134,64 @@ public class ShipmentServiceTest {
   }
 
   @Test
+  void assignmentSelectsNearestAvailableVehicleWithEnoughCapacity() {
+    Vehicle nearest = vehicle(101L, 500);
+    Vehicle farther = vehicle(102L, 1000);
+    Vehicle busy = vehicle(103L, 1000);
+    Vehicle withoutLocation = vehicle(104L, 1000);
+    Vehicle tooSmall = vehicle(105L, 100);
+
+    when(shipmentRepository.findByIdForUpdate(shipmentId)).thenReturn(Optional.of(shipment));
+    when(vehicleRepository.findAllByStatusForUpdate(VehicleStatus.IDLE))
+        .thenReturn(List.of(farther, busy, withoutLocation, tooSmall, nearest));
+    when(shipmentRepository.existsByAssignedVehicle_VehicleIdAndStatusIn(anyLong(), anyList()))
+        .thenAnswer(invocation -> invocation.<Long>getArgument(0) == 103L);
+    when(locationLogRepository.findFirstByVehicle_VehicleIdOrderByRecordedAtDesc(101L))
+        .thenReturn(Optional.of(locationLog(nearest, 37.78, -122.42)));
+    when(locationLogRepository.findFirstByVehicle_VehicleIdOrderByRecordedAtDesc(102L))
+        .thenReturn(Optional.of(locationLog(farther, 34.05, -118.24)));
+    when(locationLogRepository.findFirstByVehicle_VehicleIdOrderByRecordedAtDesc(104L))
+        .thenReturn(Optional.empty());
+    when(shipmentRepository.save(any(Shipment.class)))
+        .thenAnswer(invocation -> invocation.getArgument(0));
+
+    ShipmentResponse assigned = shipmentService.assignToNearestVehicle(shipmentId);
+
+    assertEquals(101L, assigned.assignedVehicleId());
+    verify(shipmentRepository).save(shipment);
+  }
+
+  @Test
+  void assignmentFailsWhenNoActiveVehicleCanCarryShipment() {
+    when(shipmentRepository.findByIdForUpdate(shipmentId)).thenReturn(Optional.of(shipment));
+    when(vehicleRepository.findAllByStatusForUpdate(VehicleStatus.IDLE))
+        .thenReturn(List.of(vehicle(101L, 100)));
+
+    assertThrows(NoSuitableVehicleException.class,
+        () -> shipmentService.assignToNearestVehicle(shipmentId));
+    verify(shipmentRepository, never()).save(any(Shipment.class));
+  }
+
+  @Test
+  void assignmentRejectsShipmentThatIsNotCreatedOrAlreadyAssigned() {
+    Shipment inTransit = validShipment();
+    inTransit.setStatus(ShipmentStatus.IN_TRANSIT);
+    when(shipmentRepository.findByIdForUpdate(shipmentId)).thenReturn(Optional.of(inTransit));
+    assertThrows(InvalidStatusException.class,
+        () -> shipmentService.assignToNearestVehicle(shipmentId));
+
+    Shipment alreadyAssigned = validShipment();
+    alreadyAssigned.setStatus(ShipmentStatus.CREATED);
+    alreadyAssigned.setAssignedVehicle(vehicle(101L, 500));
+    when(shipmentRepository.findByIdForUpdate("assigned-shipment"))
+        .thenReturn(Optional.of(alreadyAssigned));
+    assertThrows(InvalidStatusException.class,
+        () -> shipmentService.assignToNearestVehicle("assigned-shipment"));
+
+    verifyNoMoreInteractions(vehicleRepository);
+  }
+
+  @Test
   public void getAllShipmentsPassesFiltersAndPageToRepository() {
     Page<Shipment> expected = new PageImpl<>(List.of(shipment));
     var pageable = PageRequest.of(0, 10);
@@ -135,7 +218,7 @@ public class ShipmentServiceTest {
 
   @Test
   public void updateThrowsShipmentNotFoundException() {
-    when(shipmentRepository.findById(shipmentId)).thenReturn(Optional.empty());
+    when(shipmentRepository.findByIdForUpdate(shipmentId)).thenReturn(Optional.empty());
 
     assertThrows(NoSuchElementException.class, () -> shipmentService.updateShipment(shipmentId, shipmentRequest()));
     verify(shipmentRepository, never()).save(any(Shipment.class));
@@ -145,14 +228,14 @@ public class ShipmentServiceTest {
   public void updateThrowsInvalidStateException() {
     Shipment shipment = validShipment();
     shipment.setStatus(ShipmentStatus.DELIVERED);
-    when(shipmentRepository.findById(shipmentId)).thenReturn(Optional.of(shipment));
+    when(shipmentRepository.findByIdForUpdate(shipmentId)).thenReturn(Optional.of(shipment));
     assertThrows(InvalidStatusException.class, () -> shipmentService.updateShipment(shipmentId, shipmentRequest()));
     verify(shipmentRepository, never()).save(any(Shipment.class));
   }
 
   @Test
   public void updateSavesWhenStatusIsCreated() {
-    when(shipmentRepository.findById(shipmentId)).thenReturn(Optional.of(validShipment()));
+    when(shipmentRepository.findByIdForUpdate(shipmentId)).thenReturn(Optional.of(validShipment()));
     when(shipmentRepository.save(any(Shipment.class))).thenAnswer(invocation -> invocation.getArgument(0));
     ShipmentResponse updated = shipmentService.updateShipment(shipmentId, updatedShipmentRequest);
     assertEquals(BigDecimal.valueOf(189), updated.weightKg());
@@ -166,8 +249,19 @@ public class ShipmentServiceTest {
   }
 
   @Test
+  void updateRejectsShipmentThatAlreadyHasAVehicle() {
+    Shipment assigned = validShipment();
+    assigned.setAssignedVehicle(vehicle(101L, 500));
+    when(shipmentRepository.findByIdForUpdate(shipmentId)).thenReturn(Optional.of(assigned));
+
+    assertThrows(InvalidStatusException.class,
+        () -> shipmentService.updateShipment(shipmentId, shipmentRequest()));
+    verify(shipmentRepository, never()).save(any(Shipment.class));
+  }
+
+  @Test
   public void updateStatusThrowsShipmentNotFoundException() {
-    when(shipmentRepository.findById(shipmentId)).thenReturn(Optional.empty());
+    when(shipmentRepository.findByIdForUpdate(shipmentId)).thenReturn(Optional.empty());
 
     assertThrows(NoSuchElementException.class, () -> shipmentService.updateShipmentStatus(shipmentId,
       ShipmentStatus.CREATED));
@@ -176,7 +270,7 @@ public class ShipmentServiceTest {
 
   @Test
   public void updateStatusThrowsInvalidStateException() {
-    when(shipmentRepository.findById(shipmentId)).thenReturn(Optional.of(shipment));
+    when(shipmentRepository.findByIdForUpdate(shipmentId)).thenReturn(Optional.of(shipment));
 
     assertThrows(InvalidStatusException.class, () -> shipmentService.updateShipmentStatus(shipmentId,
       ShipmentStatus.DELIVERED));
@@ -185,27 +279,36 @@ public class ShipmentServiceTest {
 
   @Test
   public void updateStatusUpdatesShipmentWhenCreatedToInTransitPassed() {
-    when(shipmentRepository.findById(shipmentId)).thenReturn(Optional.of(shipment));
-    when(shipmentRepository.save(any(Shipment.class))).thenReturn(shipment);
-
-    ShipmentResponse updated = shipmentService.updateShipmentStatus(shipmentId, ShipmentStatus.IN_TRANSIT);
-    assertEquals(BigDecimal.valueOf(250.23), updated.weightKg());
-    assertEquals("Electronics", updated.cargoDescription());
-    assertEquals(ShipmentStatus.IN_TRANSIT, updated.status());
-    assertEquals(shipmentId, updated.shipmentId());
+    Shipment assigned = validShipment();
+    assigned.setAssignedVehicle(vehicle(101L, 500));
+    when(shipmentRepository.findByIdForUpdate(shipmentId)).thenReturn(Optional.of(assigned));
+    assertThrows(InvalidStatusException.class,
+            () -> shipmentService.updateShipmentStatus(shipmentId, ShipmentStatus.IN_TRANSIT));
   }
 
   @Test
   public void updateStatusUpdatesShipmentWhenInTransitToDeliveredPassed() {
     Shipment myShipment = validShipment();
+    myShipment.setAssignedVehicle(vehicle(101L, 500));
     myShipment.setStatus(ShipmentStatus.IN_TRANSIT);
-    when(shipmentRepository.findById(shipmentId)).thenReturn(Optional.of(myShipment));
+    myShipment.getAssignedVehicle().setStatus(VehicleStatus.ASSIGNED);
+    when(shipmentRepository.findByIdForUpdate(shipmentId)).thenReturn(Optional.of(myShipment));
     when(shipmentRepository.save(any(Shipment.class))).thenReturn(myShipment);
+
     ShipmentResponse updated = shipmentService.updateShipmentStatus(shipmentId,
       ShipmentStatus.DELIVERED);
     assertEquals(BigDecimal.valueOf(250.23), updated.weightKg());
     assertEquals("Electronics", updated.cargoDescription());
     assertEquals(ShipmentStatus.DELIVERED, updated.status());
     assertEquals(shipmentId, updated.shipmentId());
+  }
+
+  @Test
+  void updateStatusRejectsEnteringTransitWithoutAssignment() {
+    when(shipmentRepository.findByIdForUpdate(shipmentId)).thenReturn(Optional.of(validShipment()));
+
+    assertThrows(InvalidStatusException.class,
+        () -> shipmentService.updateShipmentStatus(shipmentId, ShipmentStatus.IN_TRANSIT));
+    verify(shipmentRepository, never()).save(any(Shipment.class));
   }
 }

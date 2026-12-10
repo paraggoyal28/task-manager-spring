@@ -2,6 +2,7 @@ package com.paragcode.taskmanager.service;
 
 import com.paragcode.taskmanager.dto.VehicleRequest;
 import com.paragcode.taskmanager.error.DuplicateRegistrationNumberException;
+import com.paragcode.taskmanager.error.InvalidStatusException;
 import com.paragcode.taskmanager.model.Vehicle;
 import com.paragcode.taskmanager.model.VehicleStatus;
 import com.paragcode.taskmanager.repository.VehicleRepository;
@@ -41,8 +42,7 @@ public class VehicleServiceTest {
 		return new VehicleRequest(
 				"TRK-42",
 				"Box Truck",
-				10,
-				VehicleStatus.ACTIVE
+				10
 		);
 	}
 
@@ -96,6 +96,9 @@ public class VehicleServiceTest {
 	@Test
 	public void updateMapsDatabaseRegistrationConflictToDuplicateException() {
 		var existing = new Vehicle();
+		existing.setStatus(VehicleStatus.IDLE);
+		existing.setCapacity(100);
+		existing.setRegistrationNumber("TRK-23");
 
 		when(vehicleRepository.findById(1L)).thenReturn(Optional.of(existing));
 		when(vehicleRepository.existsByRegistrationNumberAndVehicleIdNot("TRK-42", 1L))
@@ -115,7 +118,7 @@ public class VehicleServiceTest {
 		assertEquals("TRK-42", saved.getRegistrationNumber());
 		assertEquals("Box Truck", saved.getModel());
 		assertEquals(10, saved.getCapacity());
-		assertEquals(VehicleStatus.ACTIVE, saved.getStatus());
+		assertEquals(VehicleStatus.IDLE, saved.getStatus());
 	}
 
 	@Test
@@ -133,18 +136,32 @@ public class VehicleServiceTest {
 
 	@Test
 	public void getAllVehiclesPassesFiltersAndPageToRepository() {
-		Page<Vehicle> expected = new PageImpl<>(List.of(new Vehicle()));
+		Vehicle vehicle = new Vehicle();
+		vehicle.setStatus(VehicleStatus.IDLE);
+
+		Page<Vehicle> expected = new PageImpl<>(List.of(vehicle));
 		var pageable = PageRequest.of(2, 10);
 
-		when(vehicleRepository.search("TRK", "Truck", VehicleStatus.ACTIVE, pageable)).thenReturn(expected);
-		Page<Vehicle> result = vehicleService.getAllVehicles(2, 10, VehicleStatus.ACTIVE, "Truck", "TRK");
+		when(vehicleRepository.search("TRK", "Truck", VehicleStatus.IDLE, pageable)).thenReturn(expected);
+		Page<Vehicle> result = vehicleService.getAllVehicles(2, 10, VehicleStatus.IDLE, "Truck", "TRK");
 		assertSame(expected, result);
-		verify(vehicleRepository).search("TRK", "Truck", VehicleStatus.ACTIVE, pageable);
+		verify(vehicleRepository).search("TRK", "Truck", VehicleStatus.IDLE, pageable);
+	}
+
+	@Test
+	public void updateRejectsAssignedVehicle() {
+		Vehicle vehicle = new Vehicle();
+		vehicle.setStatus(VehicleStatus.ASSIGNED);
+		when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle));
+		assertThrows(InvalidStatusException.class, () -> vehicleService.updateVehicle(1L, validRequest()));
+		verify(vehicleRepository, never()).save(any(Vehicle.class));
 	}
 
 	@Test
 	public void updateRejectsRegistrationAlreadyUsedByAnotherVehicle() {
-		when(vehicleRepository.findById(1L)).thenReturn(Optional.of(new Vehicle()));
+		Vehicle vehicle = new Vehicle();
+		vehicle.setStatus(VehicleStatus.IDLE);
+		when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle));
 		when(vehicleRepository.existsByRegistrationNumberAndVehicleIdNot("TRK-42", 1L))
 				.thenReturn(true);
 		assertThrows(DuplicateRegistrationNumberException.class, () -> vehicleService.updateVehicle(1L, validRequest()));
@@ -154,6 +171,7 @@ public class VehicleServiceTest {
 	@Test
 	public void updateSavesVehicleWhenRegistrationIsAvailable() {
 		Vehicle existing = new Vehicle();
+		existing.setStatus(VehicleStatus.IDLE);
 		when(vehicleRepository.findById(1L)).thenReturn(Optional.of(existing));
 		when(vehicleRepository.existsByRegistrationNumberAndVehicleIdNot("TRK-42", 1L))
 				.thenReturn(false);
@@ -163,12 +181,14 @@ public class VehicleServiceTest {
 		assertEquals("TRK-42", updated.getRegistrationNumber());
 		assertEquals("Box Truck", updated.getModel());
 		assertEquals(10, updated.getCapacity());
-		assertEquals(VehicleStatus.ACTIVE, updated.getStatus());
+		assertEquals(VehicleStatus.IDLE, updated.getStatus());
 	}
 
 	@Test
 	public void updateRethrowsUnrelatedIntegrityFailure() {
 		Vehicle existing = new Vehicle();
+		existing.setStatus(VehicleStatus.IDLE);
+
 		when(vehicleRepository.findById(1L)).thenReturn(Optional.of(existing));
 		when(vehicleRepository.existsByRegistrationNumberAndVehicleIdNot("TRK-42", 1L))
 				.thenReturn(false);

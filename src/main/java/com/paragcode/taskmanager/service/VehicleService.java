@@ -2,6 +2,7 @@ package com.paragcode.taskmanager.service;
 
 import com.paragcode.taskmanager.dto.VehicleRequest;
 import com.paragcode.taskmanager.error.DuplicateRegistrationNumberException;
+import com.paragcode.taskmanager.error.InvalidStatusException;
 import com.paragcode.taskmanager.model.Vehicle;
 import com.paragcode.taskmanager.model.VehicleStatus;
 import com.paragcode.taskmanager.repository.VehicleRepository;
@@ -46,7 +47,7 @@ public class VehicleService {
     Vehicle vehicle = new Vehicle();
     vehicle.setModel(vehicleRequest.model());
     vehicle.setRegistrationNumber(vehicleRequest.registrationNumber());
-    vehicle.setStatus(vehicleRequest.status());
+    vehicle.setStatus(VehicleStatus.IDLE); // always creating a vehicle to IDLE status
     vehicle.setCapacity(vehicleRequest.capacity());
     return vehicle;
   }
@@ -74,6 +75,10 @@ public class VehicleService {
             .findById(vehicleId)
             .orElseThrow(
                 () -> new NoSuchElementException("Vehicle with id " + vehicleId + " not found"));
+    if (existingVehicle.getStatus() != VehicleStatus.IDLE) {
+      throw new InvalidStatusException("Only idle vehicles can be updated");
+    }
+
     existingVehicle.setCapacity(vehicleRequest.capacity());
     existingVehicle.setModel(vehicleRequest.model());
 
@@ -84,7 +89,7 @@ public class VehicleService {
       throw new DuplicateRegistrationNumberException("Another vehicle already uses this registration number");
     }
     existingVehicle.setRegistrationNumber(newRegistrationNumber);
-    existingVehicle.setStatus(vehicleRequest.status());
+    existingVehicle.setStatus(VehicleStatus.IDLE); // only idle vehicles can be updated
 
     try {
       return this.vehicleRepository.save(existingVehicle);

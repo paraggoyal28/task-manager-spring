@@ -41,7 +41,7 @@ public class VehicleControllerTest {
 		vehicle.setRegistrationNumber("TRK-42");
 		vehicle.setModel("Box Truck");
 		vehicle.setCapacity(10);
-		vehicle.setStatus(VehicleStatus.ACTIVE);
+		vehicle.setStatus(VehicleStatus.IDLE);
 		return vehicle;
 	}
 
@@ -50,8 +50,7 @@ public class VehicleControllerTest {
 			{
 				"registrationNumber": "TRK-42",
 				"model": "Box Truck",
-				"capacity": 10,
-				"status": "ACTIVE"
+				"capacity": 10
 			}
 		""";
 	}
@@ -66,7 +65,7 @@ public class VehicleControllerTest {
 	}
 
 	@Test
-	void createVehicleReturnsVehicle() throws Exception {
+	void createVehicleReturnsVehicleWithIdleStatus() throws Exception {
 		when(vehicleService.registerVehicle(any())).thenReturn(vehicle());
 
 		mockMvc.perform(post("/api/vehicles")
@@ -74,21 +73,21 @@ public class VehicleControllerTest {
 				.content(validJson()))
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.vehicleId").value(1))
-				.andExpect(jsonPath("$.status").value("ACTIVE"));
+				.andExpect(jsonPath("$.status").value("IDLE"));
 	}
 
 	@Test
 	void listVehiclesPassesFiltersAndPagingToService() throws Exception {
-		when(vehicleService.getAllVehicles(1, 10, VehicleStatus.ACTIVE, "Truck", "TRK"))
+		when(vehicleService.getAllVehicles(1, 10, VehicleStatus.IDLE, "Truck", "TRK"))
 				.thenReturn(Page.empty(PageRequest.of(1, 10)));
 		mockMvc.perform(get("/api/vehicles")
 				.param("page", "1")
 				.param("size", "10")
-				.param("status", "ACTIVE")
+				.param("status", "IDLE")
 				.param("model", "Truck")
 				.param("registrationNumber", "TRK"))
 				.andExpect(status().isOk());
-		verify(vehicleService).getAllVehicles(1, 10, VehicleStatus.ACTIVE, "Truck", "TRK");
+		verify(vehicleService).getAllVehicles(1, 10, VehicleStatus.IDLE, "Truck", "TRK");
 	}
 
 	@Test

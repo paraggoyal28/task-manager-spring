@@ -1,6 +1,7 @@
 package com.paragcode.taskmanager.controller;
 
 import com.paragcode.taskmanager.dto.LocationResponse;
+import com.paragcode.taskmanager.dto.LocationUpdateRequest;
 import com.paragcode.taskmanager.service.LocationService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,6 +15,8 @@ import java.util.List;
 import java.util.NoSuchElementException;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentCaptor.forClass;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -57,6 +60,56 @@ public class TelemetryControllerTest {
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.vehicleId").value(42))
 						.andExpect(jsonPath("$.shipmentId").value("SHIP-7"));
+	}
+
+	@Test
+	void postLocationWithoutShipmentIdReturnsCreated() throws Exception {
+		var requestCaptor = forClass(LocationUpdateRequest.class);
+		when(locationService.recordLocation(any())).thenReturn(new LocationResponse(
+				2L, 42L, null, 37.7749, -122.4194,
+				Instant.parse("2020-01-15T10:30:00Z"),
+				Instant.parse("2020-01-15T10:30:01Z")
+		));
+
+		mockMvc.perform(post("/api/locations")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+					{
+					  "vehicleId": 42,
+					  "latitude": 37.7749,
+					  "longitude": -122.4194,
+					  "recordedAt": "2020-01-15T10:30:00Z"
+					}
+					"""))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.vehicleId").value(42))
+				.andExpect(jsonPath("$.shipmentId").doesNotExist());
+
+		verify(locationService).recordLocation(requestCaptor.capture());
+		assertNull(requestCaptor.getValue().shipmentId());
+	}
+
+	@Test
+	void postLocationWithNullShipmentIdReturnsCreated() throws Exception {
+		when(locationService.recordLocation(any())).thenReturn(new LocationResponse(
+				3L, 42L, null, 37.7749, -122.4194,
+				Instant.parse("2020-01-15T10:30:00Z"),
+				Instant.parse("2020-01-15T10:30:01Z")
+		));
+
+		mockMvc.perform(post("/api/locations")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+					{
+					  "vehicleId": 42,
+					  "shipmentId": null,
+					  "latitude": 37.7749,
+					  "longitude": -122.4194
+					}
+					"""))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.vehicleId").value(42))
+				.andExpect(jsonPath("$.shipmentId").doesNotExist());
 	}
 
 	@Test

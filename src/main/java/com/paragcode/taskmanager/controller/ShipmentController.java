@@ -48,6 +48,11 @@ public class ShipmentController {
 		return shipmentService.addShipment(shipmentRequest);
 	}
 
+	@PostMapping("/{id}/assign")
+	public ShipmentResponse assignShipment(@PathVariable String id) {
+		return shipmentService.assignToNearestVehicle(id);
+	}
+
 	@GetMapping("/{id}")
 	public ShipmentResponse getShipment(@PathVariable String id) {
 		return shipmentService.getShipmentById(id);

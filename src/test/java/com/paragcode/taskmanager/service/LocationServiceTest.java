@@ -2,6 +2,7 @@ package com.paragcode.taskmanager.service;
 
 import com.paragcode.taskmanager.dto.LocationResponse;
 import com.paragcode.taskmanager.dto.LocationUpdateRequest;
+import com.paragcode.taskmanager.error.InvalidStatusException;
 import com.paragcode.taskmanager.model.Coordinate;
 import com.paragcode.taskmanager.model.LocationLog;
 import com.paragcode.taskmanager.model.Shipment;
@@ -28,10 +29,12 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
@@ -56,11 +59,13 @@ public class LocationServiceTest {
 	}
 
 	private Shipment shipment(String id) {
-		return new Shipment(id,
+		Shipment shipment = new Shipment(id,
 				new Coordinate(37.0, -122.0),
 				new Coordinate(38.0, -121.0),
 				"General cargo",
 				BigDecimal.valueOf(10.00));
+		shipment.setAssignedVehicle(vehicle(1L));
+		return shipment;
 	}
 
 	private LocationLog log(Long vehicleId, String shipmentId,
@@ -119,6 +124,38 @@ public class LocationServiceTest {
 		Instant recordedAt = captor.getValue().getRecordedAt();
 		assertFalse(recordedAt.isBefore(before));
 		assertFalse(recordedAt.isAfter(after));
+	}
+
+	@Test
+	void recordLocationAllowsMissingShipment() {
+		when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle(1L)));
+		when(repository.save(any(LocationLog.class)))
+				.thenAnswer(invocation -> invocation.getArgument(0));
+
+		LocationUpdateRequest request = new LocationUpdateRequest(
+				1L, null, 37.0, -122.0, null
+		);
+		LocationResponse response = service.recordLocation(request);
+
+		ArgumentCaptor<LocationLog> captor = ArgumentCaptor.forClass(LocationLog.class);
+		verify(repository).save(captor.capture());
+		assertNull(captor.getValue().getShipment());
+		assertNull(response.shipmentId());
+		verifyNoInteractions(shipmentRepository);
+	}
+
+	@Test
+	void recordLocationRejectsVehicleThatDoesNotMatchShipmentAssignment() {
+		Vehicle otherVehicle = vehicle(2L);
+		Shipment assignedToOtherVehicle = shipment("shipment-1");
+		assignedToOtherVehicle.setAssignedVehicle(otherVehicle);
+		when(vehicleRepository.findById(1L)).thenReturn(Optional.of(vehicle(1L)));
+		when(shipmentRepository.findById("shipment-1"))
+				.thenReturn(Optional.of(assignedToOtherVehicle));
+
+		assertThrows(InvalidStatusException.class,
+				() -> service.recordLocation(request(Instant.now())));
+		verifyNoMoreInteractions(repository);
 	}
 
 	@Test

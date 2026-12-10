@@ -15,7 +15,8 @@ public record ShipmentResponse(
 		String cargoDescription,
 		BigDecimal weightKg,
 		ShipmentStatus status,
-		Instant createdAt
+		Instant createdAt,
+		Long assignedVehicleId
 ) {
 	public static ShipmentResponse fromEntity(Shipment shipment) {
 		return new ShipmentResponse(
@@ -27,7 +28,8 @@ public record ShipmentResponse(
 				shipment.getCargoDescription(),
 				shipment.getWeightKg(),
 				shipment.getStatus(),
-				shipment.getCreatedAt()
+				shipment.getCreatedAt(),
+				shipment.getAssignedVehicle() == null ? null : shipment.getAssignedVehicle().getVehicleId()
 		);
 	}
 }

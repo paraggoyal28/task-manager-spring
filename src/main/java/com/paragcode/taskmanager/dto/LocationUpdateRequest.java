@@ -15,7 +15,6 @@ public record LocationUpdateRequest(
         Long vehicleId,
 
         @Size(max = 64, message = "shipmentId must be at most 64 characters")
-        @NotNull
         String shipmentId,
 
         @NotNull(message = "latitude is required")
